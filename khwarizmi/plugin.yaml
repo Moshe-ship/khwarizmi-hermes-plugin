@@ -1,0 +1,8 @@
+name: khwarizmi
+version: 0.1.0
+description: "Pre-LLM preflight using jabr (reversible context restoration) and muqabalah (contradiction-aware balancing). Detected contradictions are surfaced via pre_llm_call context injection and propagated to pre_tool_call as a hard block. qadiya constraint-driven dispatch is not yet wired."
+author: Mousa Abumazin
+provides_hooks:
+  - pre_llm_call
+  - pre_tool_call
+  - on_session_end

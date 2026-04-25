@@ -1,0 +1,33 @@
+From: Mousa Abumazin
+Subject: [PATCH] run_agent.py: forward session_id to pre_tool_call block dispatcher
+
+Hermes's `get_pre_tool_call_block_message()` accepts a `session_id`
+keyword (default `""`), but two call sites in `run_agent.py` invoke it
+without forwarding the running session's id. Plugins that key
+per-session state (e.g. "this turn caught a contradiction, so block any
+tool call attempted in this same turn") cannot read their state back.
+
+This patch passes `session_id=self.session_id or ""` at both call sites.
+Backwards-compatible — observer-only plugins are unaffected.
+
+Targets: hermes-agent commit fc8e4ebf (2026-04-25).
+
+---
+ run_agent.py | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+@@ -7551,6 +7551,7 @@
+             block_message = get_pre_tool_call_block_message(
+-                function_name, function_args, task_id=effective_task_id or "",
++                function_name, function_args,
++                task_id=effective_task_id or "",
++                session_id=self.session_id or "",
+             )
+
+@@ -7993,6 +7994,7 @@
+                 _block_msg = get_pre_tool_call_block_message(
+-                    function_name, function_args, task_id=effective_task_id or "",
++                    function_name, function_args,
++                    task_id=effective_task_id or "",
++                    session_id=self.session_id or "",
+                 )
