@@ -290,7 +290,7 @@ def _trace_to_dict(trace: Any) -> Optional[Dict[str, Any]]:
 
 
 # ----------------------------------------------------------------------
-# pre_tool_call — qadiya audit, optional block
+# pre_tool_call — contradiction/blocklist enforcement + audit
 # ----------------------------------------------------------------------
 
 

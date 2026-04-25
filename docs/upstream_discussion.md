@@ -43,7 +43,7 @@ Honest framing: this is a *should-clarify* benchmark by design. The dataset is i
 
 The 16.5% of cases resolved before any LLM call is the part that motivates this proposal. Today, with only context injection, those cases still cost one LLM call each — the strong "do not call any tool, ask one clarifying question" directive we inject reliably steers most current models toward clarification, but the model is still consulted. With an `early_exit` return, the deterministic catch saves the LLM call too.
 
-The `qwen3.6-plus` row is the same model running in our Hermes/Qwen3.6-Plus experiment surface, so the result lands on Hermes's own model territory.
+The `qwen3.6-plus` row is the same model running in our Hermes/Qwen3.6-Plus experiment surface, so the result is relevant to a model path Hermes users may care about.
 
 ## What the local plugin can already do
 

@@ -53,7 +53,7 @@ Hermes commit `fc8e4ebf` calls `get_pre_tool_call_block_message()` at two sites 
 
 ```bash
 cd ~/.hermes/hermes-agent
-git apply ~/khwarizmi-hermes-plugin/patches/run_agent_session_id.patch
+git apply /path/to/khwarizmi-hermes-plugin/patches/run_agent_session_id.patch
 ```
 
 Or do the two-line edit by hand at lines ~7551 and ~7993:
