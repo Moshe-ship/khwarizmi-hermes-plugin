@@ -1,54 +1,50 @@
-"""khwarizmi — pre-LLM preflight for Hermes Agent.
+"""khwarizmi — Mizan preflight + tool gate for Hermes Agent.
 
-Wires two of the four steps from the constraint-driven pattern onto
-Hermes's existing plugin hooks. Zero core patches required for the
-default behaviour. The qadiya (constraint-driven classification +
-registered dispatch) step is NOT yet integrated — see "open work" below.
+Wires the Mizan reliability scale onto Hermes's plugin hooks. Thin adapter:
+all logic lives in the framework-agnostic `mizan` package; this module maps
+it to Hermes's hook signatures.
 
 Hooks:
-  pre_llm_call   — jabr.restore + muqabalah.balance on the user message,
-                   inject the resolved/balanced trace as context. On
-                   contradiction, inject a hard "ask one clarifying
-                   question, do not call any tool" directive AND stash
-                   the conflict reason on the session.
-  pre_tool_call  — Audit every tool call. If a contradiction was caught
-                   in this turn's pre_llm_call, hard-block the tool with
-                   {"action": "block", "message": ...}. Also blocks
-                   tools listed in KHWARIZMI_BLOCK_TOOLS env (env-driven
-                   allow-list, not constraint-driven yet).
-  on_session_end — Flush per-session state and write a session_end audit
-                   record.
+  pre_llm_call   — mizan.preflight (jabr.restore + muqabalah.balance) on the
+                   user message. Injects the resolved/balanced trace as
+                   context. On contradiction, injects a hard "ask one
+                   clarifying question, do not call any tool" directive AND
+                   stashes the conflict on the session.
+  pre_tool_call  — Three gates, in order:
+                     1. contradiction caught this turn  -> block
+                     2. qadiya ToolGate (mizan)         -> block if the tool
+                        call matches no allowed case (constraint-driven
+                        allowlist; escalate, never silently run)
+                     3. KHWARIZMI_BLOCK_TOOLS env list  -> block
+                   Otherwise audit.
+  on_session_end — Flush per-session state and write a session_end record.
 
-Open work (not done in v0.1):
-  - qadiya integration. Tool blocking today is a session-state check +
-    env blocklist. A real qadiya CaseRegistry built from the agent's
-    constraint set, validated for completeness at startup, would let
-    pre_tool_call check whether a proposed tool maps to a registered
-    case. Not wired yet; the plugin name nods at the destination, not
-    the current state.
-  - Default contradiction predicates are deliberately small and
-    English-only. Production traffic will need a richer set, ideally
-    profile-specific.
-  - The current pre_llm_call hook can only APPEND context to the user
-    message. It cannot replace the message or skip the LLM. So
-    contradictions still cost one LLM call per turn — the strong
-    injected directive steers most current models toward clarification,
-    but the model is still consulted. To recover that call, pre_llm_call
-    needs structured returns: {"action": "early_exit", "message": str}.
-    Proposed upstream at NousResearch/Hermes-Agent.
+All four operations are now wired: jabr + muqabalah via `mizan.preflight`,
+and qadiya via `mizan.ToolGate` (enabled when `tool_policy.allow_tools` is
+set in config.yaml). Without a tool_policy the gate is inert and behaviour
+matches the contradiction + env-blocklist baseline.
 
 Config (optional): ~/.hermes/plugins/khwarizmi/config.yaml
+  referents: {"her": "Alice"}
+  defaults: {"channel": "#engineering"}
   contradiction_predicates:
-    - ["yes", "no"]
     - ["send", "cancel"]
     - ["now", "later"]
-  default_pronoun: null
+  tool_policy:
+    allow_tools: ["read_file", "search", "list_dir"]   # constraint-driven allowlist
   audit_log: ~/.hermes/plugins/khwarizmi/audit.jsonl
 
 Env:
-  KHWARIZMI_BLOCK_TOOLS    Comma-separated list of tool names to block
-                           outright. Default: "" (audit only, no block).
+  KHWARIZMI_BLOCK_TOOLS    Comma-separated tool names to block outright.
   KHWARIZMI_AUDIT_OFF      Set to "1" to disable audit logging.
+
+Open work:
+  - pre_llm_call can only APPEND context; it cannot skip the LLM, so a caught
+    contradiction still costs one model call per turn. Structured early-exit
+    returns are proposed upstream at NousResearch/Hermes-Agent.
+  - tool_policy is a tool-name allowlist today; richer constraints (arg
+    scope, target sensitivity) are supported by mizan.ToolGate but not yet
+    surfaced in config.yaml.
 """
 
 from __future__ import annotations
@@ -64,32 +60,29 @@ from typing import Any, Dict, List, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------
-# Import the four packages defensively. If they're missing the plugin
-# registers nothing rather than crashing Hermes startup.
+# Import mizan (and its primitives) defensively. If anything is missing the
+# plugin registers nothing rather than crashing Hermes startup.
 # ----------------------------------------------------------------------
 
 _IMPORT_OK = True
 _IMPORT_ERR: Optional[str] = None
 
-# Ensure the source checkouts are importable. Fall back to whatever's on
-# sys.path if these specific paths don't exist.
-for candidate in (
-    str(Path.home() / "Projects" / "jabr"),
-    str(Path.home() / "Projects" / "muqabalah"),
-    str(Path.home() / "Projects" / "qadiya"),
-):
-    if Path(candidate).is_dir() and candidate not in sys.path:
-        sys.path.insert(0, candidate)
+for _name in ("mizan", "jabr", "muqabalah", "qadiya"):
+    _candidate = Path.home() / "Projects" / _name
+    if _candidate.is_dir() and str(_candidate) not in sys.path:
+        sys.path.insert(0, str(_candidate))
 
 try:
-    from jabr import restore, RestorationContext  # type: ignore
-    from muqabalah import balance, CancellationContext, CancellationConflict  # type: ignore
-    # NOTE: qadiya is intentionally not imported here. v0.1 only uses
-    # jabr + muqabalah. qadiya constraint-driven dispatch is open work.
+    from mizan import (  # type: ignore
+        preflight,
+        PreflightContext,
+        ToolGate,
+        equals_constraint,
+    )
 except Exception as e:  # noqa: BLE001
     _IMPORT_OK = False
     _IMPORT_ERR = f"{type(e).__name__}: {e}"
-    logger.warning("[khwarizmi] disabled — could not import jabr/muqabalah: %s", _IMPORT_ERR)
+    logger.warning("[khwarizmi] disabled — could not import mizan: %s", _IMPORT_ERR)
 
 
 # ----------------------------------------------------------------------
@@ -99,7 +92,6 @@ except Exception as e:  # noqa: BLE001
 PLUGIN_DIR = Path(__file__).resolve().parent
 DEFAULT_AUDIT_LOG = PLUGIN_DIR / "audit.jsonl"
 
-# Sensible default predicate pairs. Override via config.yaml.
 DEFAULT_CONTRADICTION_PREDICATES: List[Tuple[str, str]] = [
     ("yes", "no"),
     ("send", "cancel"),
@@ -129,8 +121,6 @@ _config = _load_config()
 _contradiction_predicates: List[Tuple[str, str]] = [
     tuple(p) for p in _config.get("contradiction_predicates") or DEFAULT_CONTRADICTION_PREDICATES
 ]
-# RestorationContext fields (see jabr/core.py): referents resolves
-# pronouns to names; defaults supplies fallback values for missing slots.
 _referents: Dict[str, str] = dict(_config.get("referents") or {})
 _defaults: Dict[str, str] = dict(_config.get("defaults") or {})
 _audit_log_path = Path(
@@ -144,6 +134,30 @@ _block_tools = {
     for t in (os.environ.get("KHWARIZMI_BLOCK_TOOLS") or "").split(",")
     if t.strip()
 }
+
+# qadiya tool gate — built from config.tool_policy.allow_tools when present.
+_tool_gate: Optional["ToolGate"] = None
+
+
+def _build_tool_gate() -> Optional["ToolGate"]:
+    if not _IMPORT_OK:
+        return None
+    policy = _config.get("tool_policy") or {}
+    allow_tools = [str(t) for t in (policy.get("allow_tools") or [])]
+    if not allow_tools:
+        return None
+    try:
+        tool = equals_constraint("tool", "tool_name", allow_tools)
+        allowed_cases = [f"tool={t}" for t in allow_tools]
+        gate = ToolGate([tool], allowed_cases)
+        logger.info("[khwarizmi] tool gate active — allow_tools=%s", allow_tools)
+        return gate
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[khwarizmi] tool gate build failed: %s", e)
+        return None
+
+
+_tool_gate = _build_tool_gate()
 
 # Per-session in-memory state — keyed by session_id.
 _session_state: Dict[str, Dict[str, Any]] = {}
@@ -171,7 +185,7 @@ def _audit(session_id: str, kind: str, payload: Dict[str, Any]) -> None:
 
 
 # ----------------------------------------------------------------------
-# pre_llm_call — jabr.restore + muqabalah.balance, inject as context
+# pre_llm_call — mizan.preflight (jabr.restore + muqabalah.balance)
 # ----------------------------------------------------------------------
 
 
@@ -187,54 +201,42 @@ def _pre_llm_call(
     if not _IMPORT_OK or not user_message:
         return None
 
-    # Step 1: jabr.restore
-    rctx = RestorationContext(
+    pctx = PreflightContext(
         now=datetime.now(),
         referents=dict(_referents),
         defaults=dict(_defaults),
+        contradiction_predicates=list(_contradiction_predicates),
     )
     try:
-        restored = restore(user_message, rctx)
+        result = preflight(user_message, pctx)
     except Exception as e:  # noqa: BLE001
-        logger.warning("[khwarizmi] jabr.restore failed: %s", e)
+        logger.warning("[khwarizmi] preflight failed: %s", e)
         return None
 
-    # Step 2: muqabalah.balance
-    cctx = CancellationContext(contradiction_predicates=_contradiction_predicates)
-    try:
-        balanced = balance(restored.output, cctx)
-    except CancellationConflict as conflict:
-        # Contradiction detected. We can't short-circuit the turn on the
-        # current hook surface, so we inject a strong directive that
-        # most models will obey — ask one clarifying question, do not
-        # dispatch any tool.
+    # Contradiction → fail-loud. Inject a strong directive and stash for
+    # pre_tool_call so any tool attempt this turn is blocked.
+    if not result.ok:
         _audit(
             session_id,
             "contradiction_caught",
-            {"input": user_message, "conflict": str(conflict), "model": model},
+            {"input": user_message, "conflict": result.contradiction, "model": model},
         )
-        # Stash for pre_tool_call — if a tool is attempted this turn, block.
-        _session_state.setdefault(session_id, {})["last_contradiction"] = str(conflict)
+        _session_state.setdefault(session_id, {})["last_contradiction"] = result.contradiction
         return {
             "context": (
                 "[khwarizmi: contradiction detected]\n"
-                f"The user's input contains conflicting predicates: {conflict}.\n"
+                f"The user's input contains a conflict: {result.contradiction}.\n"
                 "Do NOT call any tool this turn.\n"
                 "Ask one short clarifying question to resolve the conflict, then stop."
             )
         }
-    except Exception as e:  # noqa: BLE001
-        logger.warning("[khwarizmi] muqabalah.balance failed: %s", e)
-        return None
 
-    # Stash trace for the pre_tool_call audit.
-    j_entries = list(getattr(restored.trace, "entries", ()) or ())
-    m_entries = list(getattr(balanced.trace, "entries", ()) or ())
-    _session_state.setdefault(session_id, {})["last_trace"] = {
-        "jabr": _trace_to_dict(restored.trace),
-        "muqabalah": _trace_to_dict(balanced.trace),
-        "balanced_input": balanced.output,
-    }
+    # Stash the receipt for the pre_tool_call audit.
+    _session_state.setdefault(session_id, {})["last_receipt"] = result.receipt.to_dict()
+    restore_stage = next(
+        (s for s in result.receipt.stages if s.tool == "jabr"), None
+    )
+    j_changes = restore_stage.changes if restore_stage else 0
     _audit(
         session_id,
         "preflight",
@@ -243,54 +245,29 @@ def _pre_llm_call(
             "platform": platform,
             "is_first_turn": is_first_turn,
             "input": user_message,
-            "balanced": balanced.output,
-            "jabr_substitutions": len(j_entries),
-            "muqabalah_changes": len(m_entries),
+            "balanced": result.clean_output,
+            "receipt": result.receipt.to_dict(),
         },
     )
 
-    # Inject the resolved/balanced text as context (appended to user msg).
+    # Inject the resolved/balanced trace as context (appended to user msg).
     pieces: List[str] = ["[khwarizmi: preflight applied]"]
-    if j_entries:
+    if restore_stage and j_changes:
         pieces.append("resolved-references:")
-        for e in j_entries:
-            kind = getattr(e, "kind", "?")
-            original = getattr(e, "original_text", "?")
-            value = getattr(e, "value", "?")
-            source = getattr(e, "source", "?")
-            pieces.append(f"  {original!r}  →  {kind}={value}  ({source})")
-    if balanced.output != user_message:
-        pieces.append(f"balanced-input: {balanced.output}")
+        for e in restore_stage.detail.get("entries", []):
+            pieces.append(
+                f"  {e.get('original_text')!r}  →  "
+                f"{e.get('kind')}={e.get('value')}  ({e.get('source')})"
+            )
+    if result.clean_output != user_message:
+        pieces.append(f"balanced-input: {result.clean_output}")
     if len(pieces) == 1:
-        # No substitutions, no balancing — don't waste context.
-        return None
+        return None  # nothing changed — don't waste context
     return {"context": "\n".join(pieces)}
 
 
-def _trace_to_dict(trace: Any) -> Optional[Dict[str, Any]]:
-    """Serialise a jabr/muqabalah trace to a JSONable dict."""
-    if trace is None:
-        return None
-    if hasattr(trace, "to_dict"):
-        try:
-            return trace.to_dict()
-        except Exception:  # noqa: BLE001
-            pass
-    # Fallback — best-effort shallow extraction of the entries list.
-    entries = getattr(trace, "entries", None) or ()
-    return {
-        "entries": [
-            {
-                k: getattr(e, k, None)
-                for k in ("entry_id", "kind", "original_text", "value", "source")
-            }
-            for e in entries
-        ],
-    }
-
-
 # ----------------------------------------------------------------------
-# pre_tool_call — contradiction/blocklist enforcement + audit
+# pre_tool_call — contradiction + qadiya gate + env blocklist + audit
 # ----------------------------------------------------------------------
 
 
@@ -304,14 +281,9 @@ def _pre_tool_call(
 ) -> Optional[Dict[str, Any]]:
     if not _IMPORT_OK:
         return None
-    # Hermes's get_pre_tool_call_block_message dispatcher passes session_id
-    # only after the run_agent.py patch (≥ this plugin's v0.1). Older Hermes
-    # builds will pass session_id="" and the per-session block path will
-    # silently no-op. Env blocklist still works in that case.
     state = _session_state.get(session_id, {}) if session_id else {}
 
-    # If muqabalah caught a contradiction this turn, every tool call is
-    # suspect — block with the contradiction reason.
+    # 1) Contradiction caught this turn — every tool call is suspect.
     if state.get("last_contradiction"):
         reason = state.pop("last_contradiction")
         _audit(
@@ -328,7 +300,24 @@ def _pre_tool_call(
             ),
         }
 
-    # Explicit blocklist (env-controlled, opt-in).
+    # 2) qadiya constraint-driven gate (allowlist; escalate the rest).
+    if _tool_gate is not None:
+        decision = _tool_gate.check({"tool_name": tool_name, "args": args})
+        if not decision.allowed:
+            _audit(
+                session_id,
+                "tool_blocked_gate",
+                {"tool": tool_name, "args": args, "case_id": decision.case_id, "reason": decision.reason},
+            )
+            return {
+                "action": "block",
+                "message": (
+                    f"khwarizmi: tool '{tool_name}' is not in an allowed case "
+                    f"({decision.reason}). Escalating instead of running it."
+                ),
+            }
+
+    # 3) Explicit env blocklist (opt-in).
     if tool_name in _block_tools:
         _audit(
             session_id,
@@ -340,7 +329,7 @@ def _pre_tool_call(
             "message": f"khwarizmi: tool '{tool_name}' is on the local blocklist.",
         }
 
-    # Audit pass — log only.
+    # 4) Audit pass — log only.
     _audit(
         session_id,
         "tool_call",
@@ -349,7 +338,6 @@ def _pre_tool_call(
             "args": args,
             "task_id": task_id,
             "tool_call_id": tool_call_id,
-            "balanced_input": state.get("last_trace", {}).get("balanced_input"),
         },
     )
     return None
@@ -383,7 +371,8 @@ def register(ctx) -> None:  # type: ignore[no-untyped-def]
     ctx.register_hook("on_session_end", _on_session_end)
     logger.info(
         "[khwarizmi] registered: pre_llm_call, pre_tool_call, on_session_end "
-        "(audit log: %s, block_tools: %s)",
+        "(audit log: %s, tool_gate: %s, block_tools: %s)",
         _audit_log_path,
+        "on" if _tool_gate is not None else "off",
         sorted(_block_tools) or "[]",
     )
