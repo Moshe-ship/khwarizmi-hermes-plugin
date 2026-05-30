@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 920" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif">
+  <defs>
+    <style>
+      .ar     { font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif; }
+      .h1     { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; fill: #1d1d1f; }
+      .h1ar   { font-size: 18px; font-weight: 500; fill: #1d1d1f; }
+      .cap    { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; fill: #86868b; }
+      .sub    { font-size: 12px; fill: #515154; }
+      .label  { font-size: 14px; font-weight: 500; fill: #1d1d1f; text-anchor: middle; }
+      .labelar{ font-size: 13px; fill: #515154; text-anchor: middle; }
+      .desc   { font-size: 11px; fill: #515154; text-anchor: middle; }
+      .descar { font-size: 11px; fill: #515154; text-anchor: middle; }
+      .mono   { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; fill: #515154; text-anchor: middle; }
+      .branch { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; fill: #1d1d1f; }
+      .panel       { fill: #ffffff; stroke: #1d1d1f; stroke-width: 1; }
+      .panel-fill  { fill: #f5f5f7; stroke: #1d1d1f; stroke-width: 1; }
+      .panel-final { fill: #1d1d1f; stroke: #1d1d1f; }
+      .panel-final-text { fill: #ffffff; }
+      .terminal    { fill: #1d1d1f; }
+      .line  { stroke: #1d1d1f; stroke-width: 1; fill: none; }
+      .conflict { stroke: #b91c1c; stroke-width: 1.2; fill: none; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d1d1f"/>
+    </marker>
+    <marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="920" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="80" y="56" class="cap">Figure 3 · turn flow · مسار الدور</text>
+  <text x="80" y="92" class="h1">Decision flow within one turn</text>
+  <text x="1200" y="92" text-anchor="end" class="h1ar ar">قرارات الدور الواحد</text>
+  <text x="80" y="118" class="sub">Two decision points: <tspan font-family="ui-monospace,monospace" font-size="11">muqabalah</tspan> conflict, then <tspan font-family="ui-monospace,monospace" font-size="11">pre_tool_call</tspan> session check.</text>
+  <text x="1200" y="138" text-anchor="end" class="sub ar">قراران اثنان · أوّلهما لاكتشاف التعارض، ثانيهما عند بوّابة الأداة.</text>
+
+  <!-- centerline x = 640 -->
+
+  <!-- start terminal -->
+  <g transform="translate(560,170)">
+    <rect width="160" height="40" class="terminal" rx="20"/>
+    <text x="80" y="22" class="label panel-final-text">start</text>
+    <text x="80" y="36" class="labelar ar" fill="#a1a1a6">بداية الدور</text>
+  </g>
+  <line x1="640" y1="210" x2="640" y2="240" class="line" marker-end="url(#ah)"/>
+
+  <!-- jabr.restore -->
+  <g transform="translate(440,244)">
+    <rect width="400" height="80" class="panel" rx="6"/>
+    <text x="200" y="28" class="label">jabr.restore(message)</text>
+    <text x="200" y="46" class="labelar ar">١ · الجَبْر · إعادة المراجع</text>
+    <text x="200" y="66" class="desc">resolve pronouns · fill default slots</text>
+  </g>
+  <line x1="640" y1="324" x2="640" y2="354" class="line" marker-end="url(#ah)"/>
+
+  <!-- muqabalah.balance -->
+  <g transform="translate(440,358)">
+    <rect width="400" height="80" class="panel" rx="6"/>
+    <text x="200" y="28" class="label">muqabalah.balance(restored)</text>
+    <text x="200" y="46" class="labelar ar">٢ · المُقَابَلَة · حذف الحدود المتناقضة</text>
+    <text x="200" y="66" class="desc">cancel like terms · raise on conflict</text>
+  </g>
+  <line x1="640" y1="438" x2="640" y2="468" class="line" marker-end="url(#ah)"/>
+
+  <!-- decision diamond -->
+  <g transform="translate(640,510)">
+    <polygon points="0,-44 84,0 0,44 -84,0" class="panel-fill"/>
+    <text x="0" y="-2" class="label">conflict ?</text>
+    <text x="0" y="14" class="labelar ar">تناقض ؟</text>
+  </g>
+
+  <!-- yes branch (left) -->
+  <line x1="556" y1="510" x2="380" y2="510" class="conflict" marker-end="url(#ah-red)"/>
+  <text x="468" y="500" text-anchor="middle" class="branch" fill="#b91c1c">yes · نعم</text>
+
+  <!-- no branch (right) -->
+  <line x1="724" y1="510" x2="900" y2="510" class="line" marker-end="url(#ah)"/>
+  <text x="812" y="500" text-anchor="middle" class="branch">no · لا</text>
+
+  <!-- LEFT: inject guard (filled black) -->
+  <g transform="translate(80,470)">
+    <rect width="300" height="80" class="panel-final" rx="6"/>
+    <text x="150" y="28" class="label panel-final-text">inject hard guard</text>
+    <text x="150" y="46" class="labelar ar" fill="#a1a1a6">حقن توجيه صارم</text>
+    <text x="150" y="66" class="desc" fill="#a1a1a6">"no tools · ask one Q"</text>
+  </g>
+  <line x1="230" y1="550" x2="230" y2="580" class="line" marker-end="url(#ah)"/>
+  <g transform="translate(80,584)">
+    <rect width="300" height="62" class="panel" rx="6"/>
+    <text x="150" y="26" class="label">stash on session</text>
+    <text x="150" y="44" class="mono">session.last_contradiction</text>
+  </g>
+
+  <!-- RIGHT: inject trace -->
+  <g transform="translate(900,470)">
+    <rect width="300" height="80" class="panel" rx="6"/>
+    <text x="150" y="28" class="label">inject preflight trace</text>
+    <text x="150" y="46" class="labelar ar">حقن سياق نظيف</text>
+    <text x="150" y="66" class="desc">resolved + balanced as context</text>
+  </g>
+
+  <!-- both branches → LLM (orthogonal converge through bus line) -->
+  <line x1="230" y1="646" x2="230" y2="700" class="line"/>
+  <line x1="1050" y1="550" x2="1050" y2="700" class="line"/>
+  <line x1="230" y1="700" x2="1050" y2="700" class="line"/>
+  <line x1="640" y1="700" x2="640" y2="724" class="line" marker-end="url(#ah)"/>
+
+  <!-- LLM call -->
+  <g transform="translate(540,728)">
+    <rect width="200" height="48" class="panel-fill" rx="6"/>
+    <text x="100" y="22" class="label">LLM call</text>
+    <text x="100" y="40" class="labelar ar">استدعاء النموذج</text>
+  </g>
+  <line x1="640" y1="776" x2="640" y2="800" class="line" marker-end="url(#ah)"/>
+
+  <!-- pre_tool_call decision -->
+  <g transform="translate(440,804)">
+    <rect width="400" height="56" class="panel" rx="6"/>
+    <text x="200" y="22" class="label">pre_tool_call · session has conflict ?</text>
+    <text x="200" y="42" class="labelar ar">عند الأداة · هل في الجلسة تناقض ؟</text>
+  </g>
+
+  <!-- branches -->
+  <line x1="440" y1="832" x2="380" y2="832" class="conflict" marker-end="url(#ah-red)"/>
+  <text x="412" y="824" text-anchor="middle" class="branch" fill="#b91c1c">yes</text>
+  <line x1="840" y1="832" x2="900" y2="832" class="line" marker-end="url(#ah)"/>
+  <text x="868" y="824" text-anchor="middle" class="branch">no</text>
+
+  <g transform="translate(80,808)">
+    <rect width="300" height="48" class="panel-final" rx="6"/>
+    <text x="150" y="22" class="label panel-final-text">block</text>
+    <text x="150" y="40" class="labelar ar" fill="#a1a1a6">منع · {action: "block"}</text>
+  </g>
+
+  <g transform="translate(900,808)">
+    <rect width="300" height="48" class="panel" rx="6"/>
+    <text x="150" y="22" class="label">tool runs</text>
+    <text x="150" y="40" class="labelar ar">تنفيذ الأداة</text>
+  </g>
+
+  <!-- footer -->
+  <text x="80" y="894" class="sub">Both branches still incur one LLM call in v0.1; the skip path requires upstream <tspan font-family="ui-monospace,monospace" font-size="11">pre_llm_call</tspan> support.</text>
+</svg>

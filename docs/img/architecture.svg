@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif">
+  <defs>
+    <style>
+      .ar     { font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif; }
+      .h1     { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; fill: #1d1d1f; }
+      .h1ar   { font-size: 18px; font-weight: 500; fill: #1d1d1f; }
+      .cap    { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; fill: #86868b; }
+      .label  { font-size: 14px; font-weight: 500; fill: #1d1d1f; }
+      .labelar{ font-size: 13px; fill: #515154; }
+      .sub    { font-size: 11px; fill: #86868b; }
+      .subar  { font-size: 11px; fill: #86868b; }
+      .mono   { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; fill: #515154; }
+      .panel       { fill: #ffffff; stroke: #1d1d1f; stroke-width: 1; }
+      .panel-fill  { fill: #f5f5f7; stroke: #1d1d1f; stroke-width: 1; }
+      .panel-soft  { fill: #ffffff; stroke: #d2d2d7; stroke-width: 1; }
+      .line   { stroke: #1d1d1f; stroke-width: 1; fill: none; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d1d1f"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="820" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="80" y="56" class="cap">Figure 1 · architecture · المعمارية</text>
+  <text x="80" y="92" class="h1">Where the plugin sits</text>
+  <text x="1200" y="92" text-anchor="end" class="h1ar ar">موضع المُلحَق في المنظومة</text>
+  <text x="80" y="118" class="sub">Hermes Agent is the host. The plugin runs inside it; the libraries sit beside it.</text>
+  <text x="1200" y="138" text-anchor="end" class="subar ar">Hermes هو المضيف. المُلحَق يعمل داخله، والمكتبتان بجانبه.</text>
+
+  <!-- ===== Top band: external endpoints ===== -->
+  <text x="80" y="186" class="cap">External</text>
+
+  <!-- User -->
+  <g transform="translate(80,200)">
+    <rect width="220" height="72" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">In</text>
+    <text x="20" y="48" class="label">User</text>
+    <text x="200" y="48" text-anchor="end" class="labelar ar">المستخدم</text>
+    <text x="20" y="64" class="sub">message in (whatsapp · email …)</text>
+  </g>
+
+  <!-- LLM provider -->
+  <g transform="translate(640,200)">
+    <rect width="240" height="72" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">Out</text>
+    <text x="20" y="48" class="label">LLM provider</text>
+    <text x="220" y="48" text-anchor="end" class="labelar ar">نموذج اللغة</text>
+    <text x="20" y="64" class="sub">qwen3.6-plus via OpenRouter</text>
+  </g>
+
+  <!-- Tool -->
+  <g transform="translate(960,200)">
+    <rect width="240" height="72" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">Out</text>
+    <text x="20" y="48" class="label">Tool</text>
+    <text x="220" y="48" text-anchor="end" class="labelar ar">الأداة</text>
+    <text x="20" y="64" class="sub">e.g. send_whatsapp(...)</text>
+  </g>
+
+  <!-- ===== Middle band: host (Hermes Agent + plugin + hooks) ===== -->
+  <text x="80" y="328" class="cap">Host</text>
+
+  <g transform="translate(80,344)">
+    <rect width="1120" height="208" class="panel-fill" rx="8"/>
+    <text x="20" y="32" class="cap">runtime</text>
+    <text x="20" y="56" class="label">Hermes Agent</text>
+    <text x="240" y="56" class="labelar ar">المضيف · هيرميس</text>
+    <text x="20" y="76" class="sub">turn loop · session state · plugin host · tool dispatcher</text>
+
+    <!-- khwarizmi plugin (left half) -->
+    <g transform="translate(20,100)">
+      <rect width="540" height="92" class="panel" rx="6"/>
+      <text x="20" y="28" class="cap">plugin · v0.1.0 · MIT</text>
+      <text x="20" y="50" class="label">khwarizmi</text>
+      <text x="520" y="50" text-anchor="end" class="labelar ar">طبقة الخوارزمي</text>
+      <text x="20" y="74" class="mono">jabr.restore() · muqabalah.balance() · _audit()</text>
+    </g>
+
+    <!-- Hooks (right half, listed) -->
+    <g transform="translate(580,100)">
+      <rect width="520" height="92" class="panel" rx="6"/>
+      <text x="20" y="28" class="cap">callbacks · the three hooks</text>
+      <text x="500" y="28" text-anchor="end" class="cap ar">الخطافات الثلاثة</text>
+      <line x1="20" y1="38" x2="500" y2="38" stroke="#d2d2d7"/>
+      <text x="20" y="58" class="mono">pre_llm_call</text>
+      <text x="500" y="58" text-anchor="end" class="sub ar">قبل استدعاء النموذج</text>
+      <text x="20" y="74" class="mono">pre_tool_call</text>
+      <text x="500" y="74" text-anchor="end" class="sub ar">قبل استدعاء الأداة</text>
+      <text x="20" y="90" class="mono">on_session_end</text>
+      <text x="500" y="90" text-anchor="end" class="sub ar">عند انتهاء الجلسة</text>
+    </g>
+  </g>
+
+  <!-- ===== Bottom band: libraries + audit log ===== -->
+  <text x="80" y="608" class="cap">Dependencies</text>
+
+  <!-- jabr -->
+  <g transform="translate(80,624)">
+    <rect width="320" height="92" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">library</text>
+    <text x="20" y="50" class="label">jabr</text>
+    <text x="300" y="50" text-anchor="end" class="labelar ar">الجَبْر</text>
+    <text x="20" y="68" class="sub">reversible reference resolution</text>
+    <text x="300" y="84" text-anchor="end" class="subar ar">استرجاع المراجع المفقودة</text>
+  </g>
+
+  <!-- muqabalah -->
+  <g transform="translate(440,624)">
+    <rect width="360" height="92" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">library</text>
+    <text x="20" y="50" class="label">muqabalah</text>
+    <text x="340" y="50" text-anchor="end" class="labelar ar">المُقَابَلَة</text>
+    <text x="20" y="68" class="sub">contradiction-aware balancing</text>
+    <text x="340" y="84" text-anchor="end" class="subar ar">كشف الحدود المتناقضة</text>
+  </g>
+
+  <!-- audit.jsonl -->
+  <g transform="translate(840,624)">
+    <rect width="360" height="92" class="panel-soft" rx="6"/>
+    <text x="20" y="28" class="cap">file</text>
+    <text x="20" y="50" class="label">audit.jsonl</text>
+    <text x="340" y="50" text-anchor="end" class="labelar ar">سجل التدقيق</text>
+    <text x="20" y="68" class="mono">~/.hermes/plugins/khwarizmi/</text>
+    <text x="340" y="84" text-anchor="end" class="subar ar">سجل ملحق · سطر لكل حدث</text>
+  </g>
+
+  <!-- ===== Vertical orthogonal connectors only ===== -->
+
+  <!-- User → Hermes -->
+  <line x1="190" y1="272" x2="190" y2="342" class="line" marker-end="url(#ah)"/>
+
+  <!-- Hermes ↔ LLM (two arrows side by side) -->
+  <line x1="744" y1="342" x2="744" y2="274" class="line" marker-end="url(#ah)"/>
+  <line x1="776" y1="274" x2="776" y2="342" class="line" marker-end="url(#ah)"/>
+
+  <!-- Hermes ↔ Tool -->
+  <line x1="1064" y1="342" x2="1064" y2="274" class="line" marker-end="url(#ah)"/>
+  <line x1="1096" y1="274" x2="1096" y2="342" class="line" marker-end="url(#ah)"/>
+
+  <!-- khwarizmi → jabr -->
+  <line x1="240" y1="552" x2="240" y2="622" class="line" marker-end="url(#ah)"/>
+
+  <!-- khwarizmi → muqabalah -->
+  <line x1="620" y1="552" x2="620" y2="622" class="line" marker-end="url(#ah)"/>
+
+  <!-- khwarizmi → audit -->
+  <line x1="1020" y1="552" x2="1020" y2="622" class="line" marker-end="url(#ah)"/>
+
+  <!-- Footer caption -->
+  <text x="80" y="780" class="sub">All connectors are vertical. The plugin reads from <tspan class="mono">jabr</tspan> and <tspan class="mono">muqabalah</tspan> via <tspan class="mono">pre_llm_call</tspan>, gates dispatch via <tspan class="mono">pre_tool_call</tspan>, and writes to <tspan class="mono">audit.jsonl</tspan> on every event.</text>
+</svg>

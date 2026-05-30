@@ -1,0 +1,33 @@
+# khwarizmi-hermes-plugin example config.
+# Copy to ~/.hermes/plugins/khwarizmi/config.yaml and edit. All keys optional.
+
+# muqabalah: term pairs treated as contradictions (fail-loud).
+contradiction_predicates:
+  - ["yes", "no"]
+  - ["send", "cancel"]
+  - ["send", "do not send"]
+  - ["now", "later"]
+  - ["public", "private"]
+  - ["approve", "reject"]
+  - ["delete", "keep"]
+
+# jabr: pronoun -> name resolution.
+referents:
+  # her: Alice
+  # him: Bob
+
+# jabr: defaults for missing slots.
+defaults:
+  # recipient: Alice
+  # channel: "#general"
+
+# qadiya tool gate (mizan.ToolGate): constraint-driven allowlist.
+# Any tool not listed is escalated (blocked), never silently run.
+# Remove this block to leave the gate inert.
+tool_policy:
+  allow_tools:
+    - read_file
+    - search
+    - list_dir
+
+audit_log: ~/.hermes/plugins/khwarizmi/audit.jsonl

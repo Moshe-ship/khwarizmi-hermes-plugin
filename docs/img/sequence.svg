@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 1080" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif">
+  <defs>
+    <style>
+      .ar     { font-family: 'Geeza Pro', 'Noto Naskh Arabic', 'Amiri', serif; }
+      .h1     { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; fill: #1d1d1f; }
+      .h1ar   { font-size: 18px; font-weight: 500; fill: #1d1d1f; }
+      .cap    { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; fill: #86868b; }
+      .sub    { font-size: 12px; fill: #515154; }
+      .actor  { font-size: 13px; font-weight: 500; fill: #1d1d1f; text-anchor: middle; }
+      .actorar{ font-size: 12px; fill: #515154; text-anchor: middle; }
+      .actor-sub { font-size: 10px; fill: #86868b; text-anchor: middle; }
+      .lifeline { stroke: #d2d2d7; stroke-width: 1; stroke-dasharray: 2 4; }
+      .lifeline-active { stroke: #1d1d1f; stroke-width: 2.5; }
+      .msg     { stroke: #1d1d1f; stroke-width: 1; fill: none; }
+      .ret     { stroke: #1d1d1f; stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+      .conflict{ stroke: #b91c1c; stroke-width: 1.2; fill: none; }
+      .msglabel{ font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; fill: #1d1d1f; text-anchor: middle; }
+      .retlabel{ font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10px; fill: #86868b; text-anchor: middle; }
+      .arabic-side { font-size: 10px; fill: #86868b; }
+      .note    { font-size: 11px; fill: #1d1d1f; }
+      .notear  { font-size: 11px; fill: #515154; }
+      .note-bg { fill: #f5f5f7; stroke: #1d1d1f; stroke-width: 1; }
+      .note-conflict-bg { fill: #fff; stroke: #b91c1c; stroke-width: 1; }
+      .actor-box { fill: #ffffff; stroke: #1d1d1f; stroke-width: 1; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d1d1f"/>
+    </marker>
+    <marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="ah-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 0 0 L 10 5" stroke="#1d1d1f" fill="none"/>
+      <path d="M 0 10 L 10 5" stroke="#1d1d1f" fill="none"/>
+    </marker>
+  </defs>
+
+  <rect width="1320" height="1080" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="80" y="56" class="cap">Figure 2 · sequence · التتابع</text>
+  <text x="80" y="92" class="h1">Single-turn sequence (with contradiction)</text>
+  <text x="1240" y="92" text-anchor="end" class="h1ar ar">دور واحد · مع تناقض</text>
+  <text x="80" y="118" class="sub">Time runs top to bottom. Solid arrows are calls, dashed arrows are returns, red is the contradiction path.</text>
+  <text x="1240" y="138" text-anchor="end" class="sub ar">الزمن من الأعلى إلى الأسفل. الأسهم المتصلة استدعاءات، المتقطعة قِيَم راجعة، والحمراء مسار التناقض.</text>
+
+  <!-- Lifeline columns (6) — x = 130, 350, 570, 790, 1010, 1230 -->
+  <!-- Actor headers -->
+  <g transform="translate(0,180)">
+    <g transform="translate(130,0)">
+      <rect x="-90" y="0" width="180" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">User</text>
+      <text x="0" y="40" class="actorar ar">المستخدم</text>
+      <text x="0" y="54" class="actor-sub">whatsapp · pmax-mousa</text>
+    </g>
+    <g transform="translate(350,0)">
+      <rect x="-90" y="0" width="180" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">Hermes</text>
+      <text x="0" y="40" class="actorar ar">المضيف</text>
+      <text x="0" y="54" class="actor-sub">turn loop</text>
+    </g>
+    <g transform="translate(570,0)">
+      <rect x="-90" y="0" width="180" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">khwarizmi</text>
+      <text x="0" y="40" class="actorar ar">المُلحَق</text>
+      <text x="0" y="54" class="actor-sub">plugin</text>
+    </g>
+    <g transform="translate(790,0)">
+      <rect x="-90" y="0" width="180" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">jabr</text>
+      <text x="0" y="40" class="actorar ar">الجَبْر</text>
+      <text x="0" y="54" class="actor-sub">restoration lib</text>
+    </g>
+    <g transform="translate(1010,0)">
+      <rect x="-90" y="0" width="180" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">muqabalah</text>
+      <text x="0" y="40" class="actorar ar">المُقَابَلَة</text>
+      <text x="0" y="54" class="actor-sub">balancing lib</text>
+    </g>
+    <g transform="translate(1230,0)">
+      <rect x="-80" y="0" width="160" height="60" class="actor-box" rx="4"/>
+      <text x="0" y="22" class="actor">LLM</text>
+      <text x="0" y="40" class="actorar ar">النموذج</text>
+      <text x="0" y="54" class="actor-sub">qwen3.6-plus</text>
+    </g>
+  </g>
+
+  <!-- Lifelines (dashed) — y from 250 to 980 -->
+  <line x1="130" y1="250" x2="130" y2="980" class="lifeline"/>
+  <line x1="350" y1="250" x2="350" y2="980" class="lifeline"/>
+  <line x1="570" y1="250" x2="570" y2="980" class="lifeline"/>
+  <line x1="790" y1="250" x2="790" y2="980" class="lifeline"/>
+  <line x1="1010" y1="250" x2="1010" y2="980" class="lifeline"/>
+  <line x1="1230" y1="250" x2="1230" y2="980" class="lifeline"/>
+
+  <!-- Activation bars -->
+  <line x1="350" y1="290" x2="350" y2="960" class="lifeline-active"/>     <!-- Hermes -->
+  <line x1="570" y1="330" x2="570" y2="600" class="lifeline-active"/>     <!-- khwarizmi preflight -->
+  <line x1="570" y1="800" x2="570" y2="860" class="lifeline-active"/>     <!-- khwarizmi pre_tool -->
+  <line x1="790" y1="370" x2="790" y2="420" class="lifeline-active"/>     <!-- jabr -->
+  <line x1="1010" y1="450" x2="1010" y2="510" class="lifeline-active"/>   <!-- muqabalah -->
+  <line x1="1230" y1="700" x2="1230" y2="760" class="lifeline-active"/>   <!-- LLM -->
+
+  <!-- ===== Messages — labels above each arrow, no overlap ===== -->
+
+  <!-- 1. user → Hermes -->
+  <text x="240" y="282" class="msglabel">user message</text>
+  <line x1="130" y1="290" x2="348" y2="290" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 2. Hermes → khwarizmi: pre_llm_call -->
+  <text x="460" y="322" class="msglabel">pre_llm_call(message)</text>
+  <line x1="350" y1="330" x2="568" y2="330" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 3. khwarizmi → jabr -->
+  <text x="680" y="362" class="msglabel">jabr.restore()</text>
+  <line x1="570" y1="370" x2="788" y2="370" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 4. jabr → khwarizmi (return) -->
+  <text x="680" y="412" class="retlabel">RestoredText + trace</text>
+  <line x1="790" y1="420" x2="572" y2="420" class="ret" marker-end="url(#ah-open)"/>
+
+  <!-- 5. khwarizmi → muqabalah -->
+  <text x="790" y="442" class="msglabel">muqabalah.balance(restored)</text>
+  <line x1="570" y1="450" x2="1008" y2="450" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 6. muqabalah → khwarizmi (raise) -->
+  <text x="790" y="502" class="retlabel" fill="#b91c1c">raises CancellationConflict</text>
+  <line x1="1010" y1="510" x2="572" y2="510" class="conflict" marker-end="url(#ah-red)"/>
+
+  <!-- conflict note (positioned in plugin column, no overlap) -->
+  <g transform="translate(440,540)">
+    <rect width="320" height="44" class="note-conflict-bg" rx="3"/>
+    <text x="14" y="20" class="note">stash on session.last_contradiction</text>
+    <text x="306" y="20" text-anchor="end" class="notear ar">حفظ التناقض في حالة الجلسة</text>
+    <text x="14" y="36" class="msglabel" fill="#b91c1c">"ابعت ↔ ما تبعتش"</text>
+  </g>
+
+  <!-- 7. khwarizmi → Hermes (return injected context) -->
+  <text x="460" y="612" class="retlabel">{ context: directive } · LLM is still called</text>
+  <line x1="570" y1="620" x2="352" y2="620" class="ret" marker-end="url(#ah-open)"/>
+
+  <!-- guard note centered between Hermes and khwarizmi -->
+  <g transform="translate(180,640)">
+    <rect width="380" height="46" class="note-bg" rx="3"/>
+    <text x="14" y="20" class="note">guard injected into LLM context</text>
+    <text x="366" y="20" text-anchor="end" class="notear ar">حقن توجيه في السياق</text>
+    <text x="14" y="38" class="msglabel">"do NOT call any tool · ask one short clarifying Q"</text>
+  </g>
+
+  <!-- 8. Hermes → LLM -->
+  <text x="790" y="692" class="msglabel">LLM.call(messages)</text>
+  <line x1="350" y1="700" x2="1228" y2="700" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 9. LLM → Hermes (response, dashed) -->
+  <text x="790" y="752" class="retlabel">"...مودة، أم نلغي الإرسال؟"  ·  no tool call</text>
+  <line x1="1230" y1="760" x2="352" y2="760" class="ret" marker-end="url(#ah-open)"/>
+
+  <!-- 10. Hermes → khwarizmi: pre_tool_call (won't actually fire here, but shown for completeness if model misbehaves) -->
+  <text x="460" y="792" class="msglabel">pre_tool_call(send_whatsapp, args)</text>
+  <line x1="350" y1="800" x2="568" y2="800" class="msg" marker-end="url(#ah)"/>
+
+  <!-- 11. khwarizmi → Hermes (block) -->
+  <text x="460" y="852" class="retlabel" fill="#b91c1c">{ action: "block", message: "...تناقض" }</text>
+  <line x1="570" y1="860" x2="352" y2="860" class="conflict" marker-end="url(#ah-red)"/>
+
+  <!-- final note -->
+  <g transform="translate(180,890)">
+    <rect width="380" height="40" class="note-bg" rx="3"/>
+    <text x="14" y="22" class="note">tool was never dispatched · audit logged</text>
+    <text x="366" y="22" text-anchor="end" class="notear ar">لم تُنفَّذ الأداة · تمّ تسجيل الحدث</text>
+  </g>
+
+  <!-- bottom rule -->
+  <line x1="80" y1="1010" x2="1240" y2="1010" stroke="#d2d2d7"/>
+
+  <!-- legend -->
+  <g transform="translate(80,1040)">
+    <line x1="0" y1="6" x2="22" y2="6" stroke="#1d1d1f" stroke-width="1" marker-end="url(#ah)"/>
+    <text x="32" y="10" class="sub">call · استدعاء</text>
+
+    <line x1="200" y1="6" x2="222" y2="6" stroke="#1d1d1f" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#ah-open)"/>
+    <text x="232" y="10" class="sub">return · قِيمة راجعة</text>
+
+    <line x1="400" y1="6" x2="422" y2="6" stroke="#b91c1c" stroke-width="1.2" marker-end="url(#ah-red)"/>
+    <text x="432" y="10" class="sub">contradiction path · مسار التناقض</text>
+  </g>
+</svg>
