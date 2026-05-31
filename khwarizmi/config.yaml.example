@@ -30,4 +30,12 @@ tool_policy:
     - search
     - list_dir
 
+# mcpscan (mizan.mcpscan): scan the tool surface (name + arg values) at call
+# time for multilingual/Unicode poisoning. Modes: audit (log only) | warn |
+# block (blocks on a high-severity finding). Omit to disable.
+# Full tool-DESCRIPTION scanning is done out of band:
+#   python -m mizan.mcpscan your_mcp_tools.json --mode audit
+mcpscan:
+  mode: audit
+
 audit_log: ~/.hermes/plugins/khwarizmi/audit.jsonl

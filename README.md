@@ -14,7 +14,7 @@ Hermes Agent adapter for the [Mizan](https://github.com/Moshe-ship/mizan) reliab
 | Hook | Action |
 |---|---|
 | `pre_llm_call` | Runs `mizan.preflight` (`jabr.restore` → `muqabalah.balance`) on the user message and injects the resolved/balanced trace as context. On contradiction, injects a hard *"do not call any tool, ask one clarifying question"* directive and stashes the conflict on the session. Carries the shared `mizan` receipt. |
-| `pre_tool_call` | Three gates in order: (1) contradiction caught this turn → block; (2) `qadiya` `ToolGate` (via `mizan`) → block if the tool call matches no allowed case (constraint-driven allowlist; escalate, never silently run); (3) `KHWARIZMI_BLOCK_TOOLS` env list → block. Otherwise audits. |
+| `pre_tool_call` | Gates in order: (1) contradiction caught this turn → block; (2) `mizan.mcpscan` tool-surface scan (multilingual/Unicode poisoning) — `audit`/`warn` log only, `block` blocks on high severity (config `mcpscan.mode`, default off); (3) `qadiya` `ToolGate` → block if the tool call matches no allowed case; (4) `KHWARIZMI_BLOCK_TOOLS` env list → block. Otherwise audits. |
 | `on_session_end` | Flushes per-session state, writes a `session_end` audit record. |
 
 Every event is appended to `~/.hermes/plugins/khwarizmi/audit.jsonl` (JSONL, append-only).

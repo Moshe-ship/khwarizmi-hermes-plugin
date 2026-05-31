@@ -84,6 +84,16 @@ except Exception as e:  # noqa: BLE001
     _IMPORT_ERR = f"{type(e).__name__}: {e}"
     logger.warning("[khwarizmi] disabled — could not import mizan: %s", _IMPORT_ERR)
 
+# mcpscan is optional (needs mtg). Imported separately so its absence does not
+# disable the rest of the plugin.
+try:
+    from mizan import scan_tool, ScanConfig, decide  # type: ignore
+
+    _HAS_MCPSCAN = True
+except Exception as e:  # noqa: BLE001
+    _HAS_MCPSCAN = False
+    logger.info("[khwarizmi] mcpscan unavailable (%s) — tool-surface scan off", type(e).__name__)
+
 
 # ----------------------------------------------------------------------
 # Config
@@ -158,6 +168,15 @@ def _build_tool_gate() -> Optional["ToolGate"]:
 
 
 _tool_gate = _build_tool_gate()
+
+# mcpscan tool-surface scan. config: mcpscan.mode = audit|warn|block (default
+# off if absent). audit/warn never block; block blocks on a high-severity find.
+_mcpscan_cfg = None
+if _HAS_MCPSCAN:
+    _mode = (_config.get("mcpscan") or {}).get("mode")
+    if _mode in ("audit", "warn", "block"):
+        _mcpscan_cfg = ScanConfig(mode=_mode)
+        logger.info("[khwarizmi] mcpscan active — mode=%s", _mode)
 
 # Per-session in-memory state — keyed by session_id.
 _session_state: Dict[str, Dict[str, Any]] = {}
@@ -299,6 +318,32 @@ def _pre_tool_call(
                 f"question instead."
             ),
         }
+
+    # 1.5) mcpscan tool-surface scan (optional). Scans the tool name + arg
+    #      values available at call time. audit/warn log only; block blocks on
+    #      a high-severity finding. (Full description scanning is done out of
+    #      band via `python -m mizan.mcpscan` against the MCP config.)
+    if _mcpscan_cfg is not None:
+        surface = {
+            "name": tool_name,
+            "description": " ".join(str(v) for v in (args or {}).values()),
+        }
+        sres = scan_tool(surface)
+        if sres.findings:
+            d = decide(sres, _mcpscan_cfg)
+            _audit(
+                session_id,
+                "mcpscan",
+                {"tool": tool_name, "decision": d.action, "findings": [f.to_dict() for f in sres.findings]},
+            )
+            if d.action == "block":
+                return {
+                    "action": "block",
+                    "message": (
+                        f"khwarizmi/mcpscan: tool '{tool_name}' surface flagged "
+                        f"({d.reason}). Review before running."
+                    ),
+                }
 
     # 2) qadiya constraint-driven gate (allowlist; escalate the rest).
     if _tool_gate is not None:
