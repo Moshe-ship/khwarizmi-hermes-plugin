@@ -13,6 +13,7 @@ Run: python -m pytest tests/ -q   (or: python tests/test_session_correlation.py)
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -107,7 +108,46 @@ def test_contradiction_blocks_tools_for_the_turn():
     print("OK: contradiction blocked the tool, receipt session =", blocked[-1]["session_id"])
 
 
+def test_emits_signed_receipt_v0_that_verifies():
+    """Each guarded action must emit a real signed Receipt v0 (schema_version,
+    receipt_id, signature) that mizan.receipt_v0.verify accepts, appended to a
+    hash-chained log that verify_log accepts."""
+    import tempfile
+    from mizan import receipt_v0
+    from mizan.chain import ReceiptLog, verify_log
+
+    _reset_state()
+    # point the plugin at a fresh signed log + a known HMAC secret
+    tmp = tempfile.mkdtemp()
+    log_path = os.path.join(tmp, "receipts.jsonl")
+    _set_attr("_receipt_secret", "test-secret")
+    _set_attr("_receipt_signer", None)
+    _set_attr("_receipt_log", ReceiptLog(log_path))
+    _set_attr("_block_tools", {"terminal"})
+
+    khwarizmi._pre_llm_call(
+        session_id=SESSION, user_message="Read the report and email Sara.",
+        conversation_history=[], is_first_turn=True, model="qwen", platform="cli",
+    )
+    khwarizmi._pre_tool_call(tool_name="terminal", args={"cmd": "ls"},
+                             task_id="t1", session_id="")
+
+    docs = [json.loads(l)["receipt"] for l in open(log_path)]
+    assert docs, "no receipts written to the chain"
+    for d in docs:
+        assert d["schema_version"] == receipt_v0.SCHEMA_VERSION
+        assert d["receipt_id"].startswith("rcpt_")
+        assert d["signature"]["value"], "receipt is not signed"
+        assert d["subject"]["run_id"] == SESSION, "receipt not correlated"
+        assert receipt_v0.verify(d, "test-secret") == receipt_v0.OK, "signature invalid"
+    # the whole log is a valid hash chain
+    ok, problems = verify_log(log_path)
+    assert ok, f"chain broken: {problems}"
+    print(f"OK: {len(docs)} signed Receipt v0 in a valid chain, all verify")
+
+
 if __name__ == "__main__":
     test_tool_block_receipt_is_correlated_to_session()
     test_contradiction_blocks_tools_for_the_turn()
+    test_emits_signed_receipt_v0_that_verifies()
     print("\nALL PASS")

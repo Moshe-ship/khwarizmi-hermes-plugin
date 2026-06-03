@@ -80,6 +80,9 @@ try:
         ToolGate,
         equals_constraint,
     )
+    from mizan import receipt_v0  # type: ignore
+    from mizan.receipt import Receipt, StageRecord  # type: ignore
+    from mizan.chain import ReceiptLog  # type: ignore
 except Exception as e:  # noqa: BLE001
     _IMPORT_OK = False
     _IMPORT_ERR = f"{type(e).__name__}: {e}"
@@ -145,6 +148,90 @@ _block_tools = {
     for t in (os.environ.get("KHWARIZMI_BLOCK_TOOLS") or "").split(",")
     if t.strip()
 }
+
+# ----------------------------------------------------------------------
+# Signed Receipt v0 emission
+#
+# Every guarded action is recorded as a signed Mizan Receipt v0 (schema_version,
+# receipt_id, hashed input/output, decision, stages, signature) appended to a
+# hash-chained, append-only log (mizan.chain.ReceiptLog). The result is
+# independently checkable: `mizan verify <receipt>` and `mizan verify-log <log>`.
+#
+# Signing: HMAC-SHA256 from a configured secret by default; Ed25519 when an
+# `receipt.ed25519` private key is configured (auditors then verify with the
+# public key alone). No secret -> unsigned drafts (signature.value=null); we do
+# NOT fake a signature.
+# ----------------------------------------------------------------------
+
+_RECEIPT_AGENT = "khwarizmi"
+_receipt_signer = None        # mizan signing object, or None
+_receipt_secret: Optional[str] = None
+_receipt_log: Optional["ReceiptLog"] = None
+
+
+def _build_signer():
+    """Resolve a Mizan signer from config/env. Ed25519 if a key is given,
+    else HMAC from a secret, else None (unsigned drafts)."""
+    if not _IMPORT_OK:
+        return None, None
+    rc = _config.get("receipt") or {}
+    ed = rc.get("ed25519") or {}
+    if ed.get("private_key"):
+        try:
+            from mizan.signing import Ed25519Signer  # type: ignore
+
+            return Ed25519Signer(ed["private_key"], key_id=ed.get("key_id")), None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[khwarizmi] Ed25519 signer failed (%s) — falling back", exc)
+    secret = rc.get("secret") or os.environ.get("KHWARIZMI_RECEIPT_SECRET")
+    return None, secret
+
+
+if _IMPORT_OK:
+    _receipt_signer, _receipt_secret = _build_signer()
+    _receipt_log_path = Path(
+        os.path.expanduser((_config.get("receipt") or {}).get("log")
+                           or str(_audit_log_path.parent / "receipts.jsonl"))
+    ).resolve()
+    _receipt_log_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _receipt_log = ReceiptLog(str(_receipt_log_path))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[khwarizmi] receipt log init failed: %s", exc)
+
+
+def _emit_receipt(session_id: str, receipt: "Receipt", *, model: str = "",
+                  tool: Optional[str] = None) -> Optional[dict]:
+    """Project `receipt` into a signed Receipt v0 and append it to the
+    hash-chained log. Returns the v0 doc (for tests), or None on failure."""
+    if _receipt_log is None:
+        return None
+    try:
+        doc = receipt.to_v0(
+            secret=_receipt_secret,
+            signer=_receipt_signer,
+            agent_id=_RECEIPT_AGENT,
+            model=model or None,
+            run_id=session_id or None,
+            tool=tool,
+        )
+        _receipt_log.append(doc)
+        return doc
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[khwarizmi] receipt emit failed: %s", exc)
+        return None
+
+
+def _tool_receipt(tool_name: str, args: Dict[str, Any], *, ok: bool,
+                  detail: Dict[str, Any]) -> "Receipt":
+    """A Receipt describing a tool-gate decision (classify / qadiya stage)."""
+    return Receipt(
+        input=tool_name + "(" + json.dumps(args or {}, ensure_ascii=False,
+                                           sort_keys=True, default=str) + ")",
+        output="allowed" if ok else "blocked",
+        stages=(StageRecord(stage="classify", tool="qadiya", ok=ok, changes=0,
+                            detail=detail),),
+    )
 
 # qadiya tool gate — built from config.tool_policy.allow_tools when present.
 _tool_gate: Optional["ToolGate"] = None
@@ -242,6 +329,7 @@ def _pre_llm_call(
     # Stash the real session_id so this turn's pre_tool_call can recover it
     # (Hermes does not pass session_id to pre_tool_call).
     _current_session.set(session_id or "")
+    _session_state.setdefault(session_id, {})["model"] = model
 
     pctx = PreflightContext(
         now=datetime.now(),
@@ -262,6 +350,19 @@ def _pre_llm_call(
             session_id,
             "contradiction_caught",
             {"input": user_message, "conflict": result.contradiction, "model": model},
+        )
+        # Signed Receipt v0: the muqabalah stage refused this input.
+        _emit_receipt(
+            session_id,
+            Receipt(
+                input=user_message,
+                output=user_message,
+                stages=(StageRecord(
+                    stage="balance", tool="muqabalah", ok=False, changes=1,
+                    detail={"contradiction": result.contradiction},
+                ),),
+            ),
+            model=model,
         )
         _session_state.setdefault(session_id, {})["last_contradiction"] = result.contradiction
         return {
@@ -291,6 +392,8 @@ def _pre_llm_call(
             "receipt": result.receipt.to_dict(),
         },
     )
+    # Signed Receipt v0 for the preflight (restore + balance stages).
+    _emit_receipt(session_id, result.receipt, model=model)
 
     # Inject the resolved/balanced trace as context (appended to user msg).
     pieces: List[str] = ["[khwarizmi: preflight applied]"]
@@ -327,6 +430,7 @@ def _pre_tool_call(
     # session so receipts are correlated and per-session gates work.
     session_id = _resolve_session(session_id)
     state = _session_state.get(session_id, {}) if session_id else {}
+    model = state.get("model", "")
 
     # 1) Contradiction caught this turn — every tool call is suspect.
     if state.get("last_contradiction"):
@@ -336,6 +440,10 @@ def _pre_tool_call(
             "tool_blocked_contradiction",
             {"tool": tool_name, "args": args, "reason": reason},
         )
+        _emit_receipt(session_id, _tool_receipt(
+            tool_name, args, ok=False,
+            detail={"tool": tool_name, "blocked_by": "muqabalah_contradiction", "reason": reason},
+        ), model=model, tool=tool_name)
         return {
             "action": "block",
             "message": (
@@ -362,6 +470,14 @@ def _pre_tool_call(
                 "mcpscan",
                 {"tool": tool_name, "decision": d.action, "findings": [f.to_dict() for f in sres.findings]},
             )
+            _emit_receipt(session_id, Receipt(
+                input=f"{tool_name} surface",
+                output=d.action,
+                stages=(StageRecord(
+                    stage="scan", tool="mcpscan", ok=(d.action != "block"), changes=len(sres.findings),
+                    detail={"decision": d.action, "findings": [f.to_dict() for f in sres.findings]},
+                ),),
+            ), model=model, tool=tool_name)
             if d.action == "block":
                 return {
                     "action": "block",
@@ -380,6 +496,10 @@ def _pre_tool_call(
                 "tool_blocked_gate",
                 {"tool": tool_name, "args": args, "case_id": decision.case_id, "reason": decision.reason},
             )
+            _emit_receipt(session_id, _tool_receipt(
+                tool_name, args, ok=False,
+                detail={"tool": tool_name, "case_id": decision.case_id, "reason": decision.reason},
+            ), model=model, tool=tool_name)
             return {
                 "action": "block",
                 "message": (
@@ -395,12 +515,16 @@ def _pre_tool_call(
             "tool_blocked_policy",
             {"tool": tool_name, "args": args, "policy": "KHWARIZMI_BLOCK_TOOLS"},
         )
+        _emit_receipt(session_id, _tool_receipt(
+            tool_name, args, ok=False,
+            detail={"tool": tool_name, "policy": "KHWARIZMI_BLOCK_TOOLS"},
+        ), model=model, tool=tool_name)
         return {
             "action": "block",
             "message": f"khwarizmi: tool '{tool_name}' is on the local blocklist.",
         }
 
-    # 4) Audit pass — log only.
+    # 4) Allowed — log only, but still leave a signed receipt of the decision.
     _audit(
         session_id,
         "tool_call",
@@ -411,6 +535,9 @@ def _pre_tool_call(
             "tool_call_id": tool_call_id,
         },
     )
+    _emit_receipt(session_id, _tool_receipt(
+        tool_name, args, ok=True, detail={"tool": tool_name, "decision": "allow"},
+    ), model=model, tool=tool_name)
     return None
 
 
@@ -441,10 +568,18 @@ def register(ctx) -> None:  # type: ignore[no-untyped-def]
     ctx.register_hook("pre_llm_call", _pre_llm_call)
     ctx.register_hook("pre_tool_call", _pre_tool_call)
     ctx.register_hook("on_session_end", _on_session_end)
+    if _receipt_signer is not None:
+        _sig = "Ed25519"
+    elif _receipt_secret:
+        _sig = "HMAC-SHA256"
+    else:
+        _sig = "unsigned-draft"
     logger.info(
         "[khwarizmi] registered: pre_llm_call, pre_tool_call, on_session_end "
-        "(audit log: %s, tool_gate: %s, block_tools: %s)",
+        "(audit: %s, receipts: %s [%s], tool_gate: %s, block_tools: %s)",
         _audit_log_path,
+        _receipt_log_path if _receipt_log is not None else "off",
+        _sig,
         "on" if _tool_gate is not None else "off",
         sorted(_block_tools) or "[]",
     )
