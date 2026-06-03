@@ -49,6 +49,7 @@ Open work:
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import os
@@ -181,6 +182,24 @@ if _HAS_MCPSCAN:
 # Per-session in-memory state — keyed by session_id.
 _session_state: Dict[str, Dict[str, Any]] = {}
 
+# Session correlation for pre_tool_call.
+#
+# Hermes fires `pre_tool_call` WITHOUT a session_id (run_agent._invoke_tool
+# passes only task_id), so tool-block receipts would be orphaned AND the
+# contradiction->block gate, which looks up per-session state, would never
+# fire. `pre_llm_call` *does* receive the real session_id, and it runs in the
+# same execution context as that turn's tool calls — so we stash it in a
+# ContextVar (async-task-safe: concurrent gateway turns each get their own
+# copy) and recover it in pre_tool_call when the framework gives us "".
+_current_session: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "khwarizmi_session", default=""
+)
+
+
+def _resolve_session(session_id: str) -> str:
+    """Use the framework-supplied session_id, else the stashed turn session."""
+    return session_id or _current_session.get("")
+
 
 # ----------------------------------------------------------------------
 # Audit
@@ -219,6 +238,10 @@ def _pre_llm_call(
 ) -> Optional[Dict[str, Any]]:
     if not _IMPORT_OK or not user_message:
         return None
+
+    # Stash the real session_id so this turn's pre_tool_call can recover it
+    # (Hermes does not pass session_id to pre_tool_call).
+    _current_session.set(session_id or "")
 
     pctx = PreflightContext(
         now=datetime.now(),
@@ -300,6 +323,9 @@ def _pre_tool_call(
 ) -> Optional[Dict[str, Any]]:
     if not _IMPORT_OK:
         return None
+    # Hermes fires this hook with session_id="" — recover the turn's real
+    # session so receipts are correlated and per-session gates work.
+    session_id = _resolve_session(session_id)
     state = _session_state.get(session_id, {}) if session_id else {}
 
     # 1) Contradiction caught this turn — every tool call is suspect.
@@ -394,6 +420,7 @@ def _pre_tool_call(
 
 
 def _on_session_end(session_id: str = "", **kwargs: Any) -> None:
+    session_id = _resolve_session(session_id)
     state = _session_state.pop(session_id, None)
     if state is not None:
         _audit(session_id, "session_end", {"final_state": list(state.keys())})
